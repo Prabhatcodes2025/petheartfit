@@ -12,6 +12,11 @@ import { definitions } from '../shared/cms'
 import { calculatedPriceFields, draftOf, valuesOf } from '../src/lib/cms-form'
 import { FAQList } from '../src/components/FAQ'
 import { isAdminSeoVisible } from '../src/lib/admin-seo'
+import { locationSlugFromPath, metadataForPath, pageMetadata, setLocationMetadata } from '../src/lib/public-content'
+import Home from '../src/pages/Home'
+import { applyPageSeo } from '../src/components/Seo'
+import { Blog, Testimonials } from '../src/pages/ReferencePages'
+import { CmsPage } from '../src/pages/Cms'
 
 const richHtml='<h2>Training plan</h2><p>Calm <strong>reward-based</strong> practice with <em>patient</em> coaching.</p><ol><li>Start at home</li></ol><blockquote>A short quote</blockquote><p><a href="https://example.com">Read more</a></p><figure><img src="/assets/dog.webp" alt="Dog learning a cue"/><figcaption>Practice</figcaption></figure>'
 const common={id:'row-1',slug:'cms-example',title:'CMS Example',category:'Dog Training',duration:'8 weeks',session_count:'16 sessions',price_from:18000,sale_price:15000,discount_label:'SAVE 17%',rating:4.8,savings:3000,inclusions:['First inclusion','Second inclusion'],benefits:['Confidence','Everyday manners'],content:richHtml,image_url:'/assets/dog.webp',alt_text:'Dog in training'}
@@ -44,6 +49,53 @@ assert.ok(!faqMarkup.includes('faq-item open'))
 assert.equal(isAdminSeoVisible({page_key:'/services'}),true)
 assert.equal(isAdminSeoVisible({page_key:'/packages/premium-dog-walking-package'}),false)
 assert.equal(isAdminSeoVisible({page_key:'/packages/kitten-training'}),false)
+assert.equal(locationSlugFromPath('/locations/gurgaon'),'gurgaon')
+assert.equal(locationSlugFromPath('/location/pet-training-in-gurgaon'),'gurgaon')
+setLocationMetadata('gurgaon',{meta_title:'CMS Gurgaon title',meta_description:'CMS Gurgaon description'})
+assert.equal(metadataForPath('/locations/gurgaon')?.meta_title,'CMS Gurgaon title')
+assert.equal(metadataForPath('/location/gurgaon')?.meta_title,'CMS Gurgaon title')
+assert.equal(metadataForPath('/location/pet-training-in-gurgaon')?.meta_description,'CMS Gurgaon description')
+
+// Exercise the head writer against the same shell across a late CMS load and
+// client route changes, and against a fresh shell for each direct visit.
+function createTestDocument(){
+ class Element {
+  attrs:Record<string,string>={}
+  id='';rel='';href='';content=''
+  constructor(public tag:string){}
+  setAttribute(key:string,value:string){this.attrs[key]=value}
+  remove(){elements.splice(elements.indexOf(this),1)}
+ }
+ const elements:Element[]=[]
+ const find=(selector:string)=>{
+  if(selector.startsWith('#'))return elements.filter(el=>el.id===selector.slice(1))
+  const [,tag,key,value]=selector.match(/^(\w+)\[(\w+)="([^"]+)"\]$/)!
+  return elements.filter(el=>el.tag===tag&&(key==='rel'?el.rel:el.attrs[key])===value)
+ }
+ const head={querySelectorAll:find,querySelector:(selector:string)=>find(selector)[0],appendChild:(el:Element)=>elements.push(el)}
+ for(let i=0;i<2;i++){
+  const description=new Element('meta');description.setAttribute('name','description');description.content='Stale shell description';head.appendChild(description)
+  const canonical=new Element('link');canonical.rel='canonical';canonical.href='https://www.pawrexio.in/';head.appendChild(canonical)
+ }
+ return {doc:{title:'Shell title',head,createElement:(tag:string)=>new Element(tag)} as unknown as Document,find}
+}
+const navigation=createTestDocument()
+const routeFor=(slug:string)=>'/location/pet-training-in-'+slug
+assert.equal(applyPageSeo(navigation.doc,routeFor('hyderabad')),'Pet Training in Hyderabad | Pawrexio')
+for(const slug of ['hyderabad','gurgaon','noida']){
+ const route=routeFor(slug)
+ pageMetadata['/locations/'+slug]={meta_title:'Older settings title',updated_at:'2026-11-01T00:00:00Z'}
+ setLocationMetadata(slug,{meta_title:'Saved title '+slug,meta_description:'Saved description '+slug,canonical_url:route,updated_at:'2026-11-29T00:00:00Z'})
+ for(const {doc,find} of [navigation,createTestDocument()]){
+  applyPageSeo(doc,route)
+  assert.equal(doc.title,'Saved title '+slug)
+  assert.deepEqual(find('meta[name="description"]').map(tag=>tag.content),['Saved description '+slug])
+  assert.deepEqual(find('link[rel="canonical"]').map(tag=>tag.href),['https://www.pawrexio.in'+route])
+ }
+}
+pageMetadata[routeFor('noida')]={meta_title:'Newer SEO editor title',updated_at:'2026-11-30T00:00:00Z'}
+assert.equal(applyPageSeo(navigation.doc,'/locations/noida'),'Newer SEO editor title')
+assert.equal(navigation.find('meta[name="description"]')[0].content,'Saved description noida')
 
 // Render the actual existing public routes using DB-shaped CMS fixtures. These
 // rows are mapped exactly like public-content.ts and never written to Supabase.
@@ -57,6 +109,26 @@ const previousConsoleError=console.error
 console.error=()=>{} // React Router emits useLayoutEffect warnings under the static renderer.
 let servicePage='',packagePage=''
 try{servicePage=renderRoute('/services/dog-training','/services/:slug',<ServiceDetail/>);packagePage=renderRoute('/packages/basic-training-for-dog','/packages/:slug',<ProgramDetail/>)}finally{console.error=previousConsoleError}
+console.error=()=>{}
+let homePage='',blogPage='',testimonialPage='',blogAdmin='',testimonialAdmin=''
+try{
+ homePage=renderRoute('/','/',<Home/>)
+ pageMetadata['/blog']={page_heading:'CMS blog heading',page_description:'CMS blog copy',meta_title:'CMS blog SEO'}
+ pageMetadata['/testimonials']={page_heading:'CMS review heading',page_description:'CMS review copy'}
+ blogPage=renderRoute('/blog','/blog',<Blog/>)
+ testimonialPage=renderRoute('/testimonials','/testimonials',<Testimonials/>)
+ blogAdmin=renderRoute('/admin/blog','/admin/blog',<CmsPage type="blog"/>)
+ testimonialAdmin=renderRoute('/admin/testimonials','/admin/testimonials',<CmsPage type="testimonials"/>)
+}finally{console.error=previousConsoleError}
+assert.equal((homePage.match(/<h1(?:\s|>)/g)||[]).length,1)
+assert.match(homePage, /<h1[^>]*>Professional Dog Training for Happier, Better-Behaved Pets<\/h1>/)
+assert.match(blogPage,/<h1>CMS blog heading<\/h1>.*CMS blog copy/)
+assert.match(testimonialPage,/<h1>CMS review heading<\/h1>.*CMS review copy/)
+assert.match(blogAdmin,/\/admin\/seo\?path=%2Fblog/)
+assert.match(testimonialAdmin,/\/admin\/seo\?path=%2Ftestimonials/)
+assert.equal(applyPageSeo(navigation.doc,'/blog'),'CMS blog SEO')
+assert.notEqual(applyPageSeo(navigation.doc,'/blog/puppy-training-happy-well-behaved-companion'),'CMS blog SEO')
+console.log('Homepage, Blog, Testimonials, and three location SEO head checks passed.')
 for(const value of ['Dog Training CMS Fixture','Duration</b> 4 Months','Sessions</b> 48 Sessions','₹50,000','₹46,000','8% OFF','Save ₹4,000','★ 4.8','TEST INCLUSION 1','TEST INCLUSION 2','TEST INCLUSION 3','TEST BENEFIT','TEST SUITABLE FOR','<h2>TEST FULL CONTENT</h2>','alt="Test image ALT"'])assert.ok(servicePage.includes(value),`existing Service route missing ${value}`)
 for(const value of ['Package CMS Fixture','Duration</b> 4 Months','Sessions</b> 48 Sessions','₹50,000','₹46,000','8% OFF','Save ₹4,000','★ 4.8','TEST INCLUSION 1','TEST INCLUSION 2','TEST INCLUSION 3','TEST BENEFIT','<h2>TEST FULL CONTENT</h2>','alt="Test image ALT"'])assert.ok(packagePage.includes(value),`existing Package route missing ${value}`)
 assert.ok(!servicePage.includes('&lt;p&gt;TEST FULL CONTENT'))

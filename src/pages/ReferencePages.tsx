@@ -1,6 +1,6 @@
 import { ArrowRight, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { BlogContent } from '../components/BlogContent'
 import { Breadcrumb, Content } from '../components/Content'
 import { FAQList } from '../components/FAQ'
@@ -9,6 +9,7 @@ import { LeadButton } from '../components/LeadPopup'
 import { MediaGallery } from '../components/Media'
 import { FeedbackForm } from '../components/FeedbackForm'
 import { faqs, imageAlt, locations, posts, siteSettings, testimonials } from '../data'
+import { locationSlugFromPath, pageMetadata } from '../lib/public-content'
 
 const aboutStrengths = [
   ['Expert Trainers with Real Results', 'Our certified and experienced trainers use proven, positive reinforcement techniques to shape well-behaved, confident dogs. Whether it’s basic obedience or complex behaviour correction, we focus on lasting improvements.'],
@@ -62,8 +63,9 @@ const blogTitles: Record<string, string> = {
 export function Blog() {
   const [query, setQuery] = useState('')
   const filtered = useMemo(() => posts.filter(post => `${post.title} ${post.excerpt}`.toLowerCase().includes(query.toLowerCase())), [query])
+  const page=pageMetadata['/blog']||{}
   return <>
-    <PageHero eyebrow="" title="Our Blogs" text="Professional guidance for training, behaviour and everyday pet care." />
+    <PageHero eyebrow="" title={page.page_heading||'Our Blogs'} text={page.page_description||'Professional guidance for training, behaviour and everyday pet care.'} />
     <section className="section reference-blog"><div className="container">
       <SectionTitle eyebrow="" title="Trusted for our services" />
       <label className="reference-blog-search"><Search /><span className="sr-only">Search our blogs</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search our blogs" /></label>
@@ -107,8 +109,7 @@ export function Locations() {
 }
 
 export function LocationDetail() {
-  const { slug: routeSlug } = useParams()
-  const slug = routeSlug?.replace(/^pet-training-in-/, '')
+  const slug = locationSlugFromPath(useLocation().pathname)
   const location = locations.find(item => item.slug === slug)
   if (!location) return null
   return <>
@@ -125,11 +126,12 @@ export function LocationDetail() {
 }
 
 export function Testimonials() {
+  const page=pageMetadata['/testimonials']||pageMetadata['/feedback']||{}
   return <>
-    <PageHero eyebrow="" title="Feedback" text="Share your experience with Pawrexio." />
+    <PageHero eyebrow="" title={page.page_heading||'Feedback'} text={page.page_description||'Share your experience with Pawrexio.'} />
     <section className="section reference-feedback"><div className="container reference-feedback-grid">
       <div><p className="eyebrow">Feedback</p><h1>Share Your Experience With Us</h1><p>Your feedback helps us continue improving the care and training support we provide to pets and their families.</p></div>
       <div className="reference-feedback-card"><h2>You can submit your feedback.</h2><p>Tell us your name, rating and experience. New reviews follow our approval process before appearing publicly.</p><FeedbackForm/></div>
-    </div><div className="container feedback-review-grid">{testimonials.map((item,index)=><article className="feedback-review-card" key={item.id}><span aria-hidden="true">“</span><p>{item.quote}</p><footer><b>{item.name}</b><small>{item.location||item.pet}</small><em>0{index+1}</em></footer></article>)}</div></section>
+    </div><div className="container feedback-review-grid">{testimonials.map((item,index)=><article className="feedback-review-card" key={item.id}><span aria-hidden="true">“</span><p>{item.quote}</p><footer>{item.image&&<img src={item.image} alt={item.imageAlt||''} loading="lazy"/>}<b>{item.name}</b><small>{item.location||item.pet}</small><em>0{index+1}</em></footer></article>)}</div></section>
   </>
 }

@@ -95,7 +95,7 @@ export default function Home(){
 
   <section className="final-cta trusted-partner"><div className="container"><h3>Your Trusted Partner in Pet Care</h3><p>From Professional Dog Trainer, Pet Training, Dog Walking Services, Leash Training for Dogs, Pet Grooming Services, Cat Training Services, and Dog Grooming at Home, Pawrexio is here to support every step of your pet parenting journey.</p><LeadButton>Book Your Service</LeadButton></div></section>
 
-  <section className="section testimonials-home"><div className="container"><h2>What our customer say.</h2><div className="testimonial-grid">{testimonials.map((t,i)=><Reveal key={t.id}><span>“</span><p>{t.quote}</p><div><b>{t.name}</b><small>{t.pet||t.location}</small></div><em>0{i+1}</em></Reveal>)}</div></div></section>
+  <section className="section testimonials-home"><div className="container"><h2>What our customer say.</h2><div className="testimonial-grid">{testimonials.map((t,i)=><Reveal key={t.id}><span>“</span><p>{t.quote}</p><div>{t.image&&<img src={t.image} alt={t.imageAlt||''} loading="lazy"/>}<b>{t.name}</b><small>{t.pet||t.location}</small></div><em>0{i+1}</em></Reveal>)}</div></div></section>
 
   <section className="section faq-home"><div className="container faq-grid"><SectionTitle eyebrow="Frequently Asked Questions" title="Frequently Asked Questions"/><FAQList items={faqs.slice(0,7)}/></div></section>
 

@@ -332,6 +332,31 @@ html body div#chat-bot-message-container{display:none!important}
   content: " ";
 }
 
+.legacy-hero .hero-content .hero-title {
+  font: 500 50px/1 var(--serif);
+  letter-spacing: normal;
+  max-width: 720px;
+  margin: 18px 0 30px;
+  color: #fff;
+  animation-delay: 0s;
+}
+.admin-title-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.feedback-review-card footer img, .testimonials-home .testimonial-grid img {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+@media (max-width: 800px) {
+  .legacy-hero { display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important; }
+  .legacy-hero .hero-grid { height: auto; }
+  .legacy-hero .hero-content { display: block; padding: 24px 0; }
+  .legacy-hero .hero-content .hero-title { font-size: clamp(1.65rem, 5.5vw, 2.35rem); line-height: 1.12; margin: 0; }
+  .legacy-hero-bg, .legacy-hero-overlay, .legacy-hero .eyebrow,
+  .legacy-hero .hero-actions, .legacy-hero .hero-controls { display: none; }
+}
+
 @media (max-width: 768px) {
   .worldwide-section h2 {
     font-size: clamp(28px, 7vw, 38px);
