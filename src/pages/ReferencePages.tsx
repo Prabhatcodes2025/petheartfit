@@ -101,7 +101,7 @@ export function Gallery() {
 export function Locations() {
   return <>
     <PageHero eyebrow="" title="Our Locations" text="Explore Pawrexio pet training, grooming and walking support across India." />
-    <section className="section reference-locations"><div className="container reference-location-grid">{locations.map(location => <Link to={`/location/pet-training-in-${location.slug}`} key={location.id}>
+    <section className="section reference-locations"><div className="container reference-location-grid">{locations.map(location => <Link to={`/locations/${location.slug}`} key={location.id}>
       <img src={location.image} alt={location.imageAlt||`Pawrexio pet training in ${location.city}`} loading="lazy" />
       <div><h2>{location.heading}</h2><p>{location.intro.slice(0, 190)}…</p><b>Explore Location <ArrowRight /></b></div>
     </Link>)}</div></section>
@@ -117,7 +117,7 @@ export function LocationDetail() {
     <Breadcrumb items={[{ label: 'Locations', to: '/locations' }, { label: location.city }]} />
     <section className="section legacy-detail-section"><div className="container legacy-detail-grid">
       <aside className="legacy-detail-sidebar">
-        <nav aria-label="Other locations"><h2>Other Locations</h2>{locations.filter(item => item.id !== location.id).map(item => <Link key={item.id} to={`/location/pet-training-in-${item.slug}`}>{item.city}</Link>)}</nav>
+        <nav aria-label="Other locations"><h2>Other Locations</h2>{locations.filter(item => item.id !== location.id).map(item => <Link key={item.id} to={`/locations/${item.slug}`}>{item.city}</Link>)}</nav>
         <div className="detail-aside"><p className="eyebrow">Have Any Questions?</p><h3>Talk to Pawrexio</h3><p>Share your locality and your pet’s needs so we can confirm coverage and the right service.</p><a href={`tel:${siteSettings.phone}`}>{siteSettings.phone}</a><LeadButton location={location.city}>Book Your Service</LeadButton></div>
       </aside>
       <article className="legacy-package-main"><img className="legacy-package-image" src={location.image} alt={location.imageAlt||`Pawrexio pet training in ${location.city}`} /><Content blocks={location.blocks} locationHierarchy/><div className="legacy-detail-actions"><LeadButton location={location.city}>Book Your Service</LeadButton><a className="button button-outline" href={`tel:${siteSettings.phone}`}>Call Now</a></div></article>
@@ -130,7 +130,7 @@ export function Testimonials() {
   return <>
     <PageHero eyebrow="" title={page.page_heading||'Feedback'} text={page.page_description||'Share your experience with Pawrexio.'} />
     <section className="section reference-feedback"><div className="container reference-feedback-grid">
-      <div><p className="eyebrow">Feedback</p><h1>Share Your Experience With Us</h1><p>Your feedback helps us continue improving the care and training support we provide to pets and their families.</p></div>
+      <div><p className="eyebrow">Feedback</p><h2>Share Your Experience With Us</h2><p>Your feedback helps us continue improving the care and training support we provide to pets and their families.</p></div>
       <div className="reference-feedback-card"><h2>You can submit your feedback.</h2><p>Tell us your name, rating and experience. New reviews follow our approval process before appearing publicly.</p><FeedbackForm/></div>
     </div><div className="container feedback-review-grid">{testimonials.map((item,index)=><article className="feedback-review-card" key={item.id}><span aria-hidden="true">“</span><p>{item.quote}</p><footer>{item.image&&<img src={item.image} alt={item.imageAlt||''} loading="lazy"/>}<b>{item.name}</b><small>{item.location||item.pet}</small><em>0{index+1}</em></footer></article>)}</div></section>
   </>

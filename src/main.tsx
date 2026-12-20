@@ -1,11 +1,14 @@
 import React from 'react'
-import ReactDOM from 'react-dom/client'
+import { hydrateRoot } from 'react-dom/client'
 import { BrowserRouter, useLocation } from 'react-router-dom'
 import App from './App'
 import './styles.css'
 import './rebrand.css'
 import './completion.css'
-import { loadPublicContent } from './lib/public-content'
+import { applyPublicContentSnapshot, loadPublicContent, type PublicContentSnapshot } from './lib/public-content'
+
+declare global{interface Window{__PAWREXIO_DATA__?:PublicContentSnapshot}}
+if(window.__PAWREXIO_DATA__)applyPublicContentSnapshot(window.__PAWREXIO_DATA__)
 
 function ReadyApp(){
   const {pathname}=useLocation()
@@ -19,6 +22,6 @@ function ReadyApp(){
   },[admin])
   return <App key={version}/>
 }
-ReactDOM.createRoot(document.getElementById('root')!).render(
+hydrateRoot(document.getElementById('root')!,
   <React.StrictMode><BrowserRouter><ReadyApp /></BrowserRouter></React.StrictMode>
 )

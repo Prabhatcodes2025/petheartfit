@@ -1,6 +1,17 @@
 {
+  "cleanUrls": true,
+  "trailingSlash": false,
   "redirects": [
     { "source": "/blogs", "destination": "/blog", "permanent": true },
+    { "source": "/feedback", "destination": "/testimonials", "permanent": true },
+    { "source": "/programs", "destination": "/packages", "permanent": true },
+    { "source": "/programs/:slug", "destination": "/packages/:slug", "permanent": true },
+    { "source": "/location/pet-training-in-:slug", "destination": "/locations/:slug", "permanent": true },
+    { "source": "/location/:slug", "destination": "/locations/:slug", "permanent": true },
+    { "source": "/destination/dog-training", "destination": "/services/dog-training", "permanent": true },
+    { "source": "/destination/cat-training", "destination": "/services/cat-training", "permanent": true },
+    { "source": "/destination/grooming", "destination": "/services/grooming", "permanent": true },
+    { "source": "/destination/walking", "destination": "/services/dog-walking", "permanent": true },
     { "source": "/blogs/puppy-training-in-gurgaon-build-a-happy-well-behaved-companion", "destination": "/blog/puppy-training-happy-well-behaved-companion", "permanent": true },
     { "source": "/blogs/basic-to-advance-dog-training-service", "destination": "/blog/basic-to-advanced-dog-training", "permanent": true },
     { "source": "/blogs/dog-training-in-mumbai-professional-trusted-pet-training-services", "destination": "/blog/dog-training-in-mumbai-professional-trusted-services", "permanent": true },
@@ -10,11 +21,11 @@
     { "source": "/blogs/dog-behavior-training", "destination": "/blog/dog-behaviour-training-lasting-results", "permanent": true }
   ],
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/((?!api/|sitemap\\.xml$).*)", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "/api" }
   ],
   "headers": [
     { "source": "/sitemap.xml", "headers": [{ "key": "Content-Type", "value": "application/xml; charset=utf-8" }, { "key": "Cache-Control", "value": "public, max-age=3600" }] },
+    { "source": "/robots.txt", "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }] },
     { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
   ]
 }

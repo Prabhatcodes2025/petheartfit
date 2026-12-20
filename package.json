@@ -11,13 +11,16 @@
     "dev": "concurrently \"vite\" \"tsx watch server/index.ts\"",
     "dev:client": "vite",
     "dev:server": "tsx watch server/index.ts",
-    "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
+    "build": "tsc -b && tsc -p tsconfig.server.json && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "test:cms-reconciliation": "tsx scripts/test-cms-reconciliation.ts && tsx --tsconfig tsconfig.app.json scripts/test-public-offer-mapping.tsx",
     "build:server": "tsc -p tsconfig.server.json",
     "start": "node dist-server/server/index.js",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0",
-    "typecheck": "tsc -b --pretty false"
+    "typecheck": "tsc -b --pretty false",
+    "test:seo": "node scripts/test-seo.mjs",
+    "test:seo:http": "node scripts/test-seo-http.mjs",
+    "start:site": "node scripts/serve-prerendered.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.4",

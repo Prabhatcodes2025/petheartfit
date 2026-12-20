@@ -35,6 +35,12 @@ export function setLocationMetadata(slug:string,metadata:DbRow){
   locationMetadata[slug]=metadata
 }
 export const galleryMedia:DbRow[]=[...photos.map((p,i)=>({id:'photo-'+i,title:p.title,url:p.file,poster:p.file,type:'image',category:'Training',alt:p.title,width:p.width,height:p.height})),...videos]
+export type PublicContentSnapshot={services:typeof services;programs:typeof programs;locations:typeof locations;posts:typeof posts;testimonials:typeof testimonials;galleryMedia:typeof galleryMedia;siteSettings:typeof siteSettings;pageMetadata:typeof pageMetadata;collectionMetadata:typeof collectionMetadata;locationMetadata:typeof locationMetadata}
+export function publicContentSnapshot():PublicContentSnapshot{return {services,programs,locations,posts,testimonials,galleryMedia,siteSettings,pageMetadata,collectionMetadata,locationMetadata}}
+export function applyPublicContentSnapshot(snapshot:PublicContentSnapshot){
+  services.splice(0,services.length,...snapshot.services);programs.splice(0,programs.length,...snapshot.programs);locations.splice(0,locations.length,...snapshot.locations);posts.splice(0,posts.length,...snapshot.posts);testimonials.splice(0,testimonials.length,...snapshot.testimonials);galleryMedia.splice(0,galleryMedia.length,...snapshot.galleryMedia)
+  Object.assign(siteSettings,snapshot.siteSettings);Object.assign(pageMetadata,snapshot.pageMetadata);Object.assign(collectionMetadata,snapshot.collectionMetadata);Object.assign(locationMetadata,snapshot.locationMetadata);navigationReady=true
+}
 const blocks=contentBlocks
 const paragraphs=(value:unknown)=>blocks(value).map(b=>b.text)
 const richContent=(value:unknown)=>typeof value==='string'?value:undefined
@@ -63,5 +69,5 @@ async function fetchPublicContent(){
   }
 
   navigationReady = true
-  window.dispatchEvent(new Event('pawrexio:navigation-ready'))
+  if(typeof window!=='undefined')window.dispatchEvent(new Event('pawrexio:navigation-ready'))
 }

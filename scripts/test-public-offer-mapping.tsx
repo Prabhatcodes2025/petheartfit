@@ -80,7 +80,7 @@ function createTestDocument(){
  return {doc:{title:'Shell title',head,createElement:(tag:string)=>new Element(tag)} as unknown as Document,find}
 }
 const navigation=createTestDocument()
-const routeFor=(slug:string)=>'/location/pet-training-in-'+slug
+const routeFor=(slug:string)=>'/locations/'+slug
 assert.equal(applyPageSeo(navigation.doc,routeFor('hyderabad')),'Pet Training in Hyderabad | Pawrexio')
 for(const slug of ['hyderabad','gurgaon','noida']){
  const route=routeFor(slug)
