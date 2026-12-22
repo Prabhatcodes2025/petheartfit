@@ -1,48 +1,44 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bold, ImagePlus, Italic, Link as LinkIcon, List, ListOrdered, Quote, Redo2, Trash2, Undo2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, Bold, ImagePlus, Italic, Link as LinkIcon, List, ListOrdered, Quote, Redo2, Trash2, Underline, Undo2 } from 'lucide-react'
 import { uploadMedia } from '../lib/cms'
 import { isRichBlogHtml, plainTextToHtml, sanitizeBlogHtml } from '../lib/blog-content'
 
-export function RichTextEditor({value,onChange,required=false}:{value:string;onChange:(value:string)=>void;required?:boolean}){
+const blockTags=['p','h1','h2','h3','h4','h5','h6'] as const
+type BlockTag=typeof blockTags[number]
+
+export function RichTextEditor({value,onChange,required=false,label='Rich text content'}:{value:string;onChange:(value:string)=>void;required?:boolean;label?:string}){
  const box=useRef<HTMLDivElement>(null),file=useRef<HTMLInputElement>(null),range=useRef<Range|null>(null)
- const [selected,setSelected]=useState<HTMLImageElement|null>(null),[uploading,setUploading]=useState(false),[error,setError]=useState('')
+ const [selected,setSelected]=useState<HTMLImageElement|null>(null),[uploading,setUploading]=useState(false),[error,setError]=useState(''),[block,setBlock]=useState<BlockTag>('p')
  useEffect(()=>{if(!box.current)return;const html=sanitizeBlogHtml(isRichBlogHtml(value)?value:plainTextToHtml(value));if(box.current.innerHTML!==html)box.current.innerHTML=html},[])
  const sync=()=>onChange(sanitizeBlogHtml(box.current?.innerHTML||''))
- const remember=()=>{const s=getSelection();if(s?.rangeCount&&box.current?.contains(s.anchorNode))range.current=s.getRangeAt(0).cloneRange()}
- const command=(name:string,arg?:string)=>{box.current?.focus();document.execCommand(name,false,arg);remember();sync()}
+ const selectionBlock=()=>{const selection=getSelection(),node=selection?.anchorNode;if(!node||!box.current?.contains(node))return;const element=(node instanceof Element?node:node.parentElement)?.closest(blockTags.join(','));const tag=element?.tagName.toLowerCase();if(blockTags.includes(tag as BlockTag))setBlock(tag as BlockTag)}
+ const remember=()=>{const selection=getSelection();if(selection?.rangeCount&&box.current?.contains(selection.anchorNode)){range.current=selection.getRangeAt(0).cloneRange();selectionBlock()}}
+ const restore=()=>{const selection=getSelection();if(range.current&&selection){selection.removeAllRanges();selection.addRange(range.current)}}
+ const command=(name:string,arg?:string)=>{box.current?.focus();restore();document.execCommand(name,false,arg);remember();sync()}
+ const formatBlock=(tag:BlockTag)=>{command('formatBlock',tag);setBlock(tag)}
+ useEffect(()=>{const update=()=>selectionBlock();document.addEventListener('selectionchange',update);return()=>document.removeEventListener('selectionchange',update)},[])
  const insertImage=async(files:FileList|null)=>{
-  const picked=files?.[0]
-  if(!picked)return
+  const picked=files?.[0];if(!picked)return
   if(!['image/jpeg','image/png','image/webp'].includes(picked.type)||picked.size>10*1024*1024){setError('Use JPG, PNG or WebP up to 10 MB.');return}
-  const altText=window.prompt('Image Alt Text\nDescribe this image for accessibility and SEO','')??''
-  setUploading(true);setError('')
-  try{
-   const url=await uploadMedia(picked,'blog-media');box.current?.focus();const s=getSelection()
-   if(range.current&&s){s.removeAllRanges();s.addRange(range.current)}
-   const figure=document.createElement('figure');figure.className='align-center size-large'
-   const img=document.createElement('img');img.src=url;img.alt=altText;img.loading='lazy'
-   const caption=document.createElement('figcaption');caption.textContent='';figure.append(img,caption)
-   const current=s?.rangeCount?s.getRangeAt(0):null
-   if(current){current.deleteContents();current.insertNode(figure);current.setStartAfter(figure);current.collapse(true);s!.removeAllRanges();s!.addRange(current)}else box.current?.append(figure)
-   setSelected(img);sync()
-  }catch(e){setError(e instanceof Error?e.message:'Image upload failed')}
+  const altText=window.prompt('Image Alt Text\nDescribe this image for accessibility and SEO','')??'';setUploading(true);setError('')
+  try{const url=await uploadMedia(picked,'blog-media');box.current?.focus();restore();const selection=getSelection();const figure=document.createElement('figure');figure.className='align-center size-large';const img=document.createElement('img');img.src=url;img.alt=altText;img.loading='lazy';const caption=document.createElement('figcaption');caption.textContent='';figure.append(img,caption);const current=selection?.rangeCount?selection.getRangeAt(0):null;if(current){current.deleteContents();current.insertNode(figure);current.setStartAfter(figure);current.collapse(true);selection!.removeAllRanges();selection!.addRange(current)}else box.current?.append(figure);setSelected(img);remember();sync()}
+  catch(e){setError(e instanceof Error?e.message:'Image upload failed')}
   finally{setUploading(false);if(file.current)file.current.value=''}
  }
  const updateImage=(change:(img:HTMLImageElement,figure:HTMLElement)=>void)=>{if(!selected)return;const figure=selected.closest('figure');if(!figure)return;change(selected,figure);sync()}
+ const toolbarButton=(name:string,icon:React.ReactNode,action:()=>void)=><button type="button" aria-label={name} onMouseDown={e=>{e.preventDefault();remember()}} onClick={action}>{icon}</button>
  return <div className="rich-editor">
-  <div className="rich-toolbar" role="toolbar" aria-label="Article formatting">
-   <select aria-label="Text style" defaultValue="p" onChange={e=>command('formatBlock',e.target.value)}><option value="p">Paragraph</option><option value="h2">H2</option><option value="h3">H3</option></select>
-   <button type="button" aria-label="Bold" onMouseDown={e=>e.preventDefault()} onClick={()=>command('bold')}><Bold/></button>
-   <button type="button" aria-label="Italic" onMouseDown={e=>e.preventDefault()} onClick={()=>command('italic')}><Italic/></button>
-   <button type="button" aria-label="Bullet list" onMouseDown={e=>e.preventDefault()} onClick={()=>command('insertUnorderedList')}><List/></button>
-   <button type="button" aria-label="Numbered list" onMouseDown={e=>e.preventDefault()} onClick={()=>command('insertOrderedList')}><ListOrdered/></button>
-   <button type="button" aria-label="Blockquote" onMouseDown={e=>e.preventDefault()} onClick={()=>command('formatBlock','blockquote')}><Quote/></button>
-   <button type="button" aria-label="Insert link" onMouseDown={e=>e.preventDefault()} onClick={()=>{const url=prompt('Enter an https link');if(url&&/^https?:\/\//i.test(url))command('createLink',url)}}><LinkIcon/></button>
+  <div className="rich-toolbar" role="toolbar" aria-label="Content formatting">
+   <select aria-label="Text style" value={block} onMouseDown={remember} onChange={e=>formatBlock(e.target.value as BlockTag)}>{blockTags.map(tag=><option value={tag} key={tag}>{tag==='p'?'Paragraph':tag.toUpperCase()}</option>)}</select>
+   {toolbarButton('Bold',<Bold/>,()=>command('bold'))}{toolbarButton('Italic',<Italic/>,()=>command('italic'))}{toolbarButton('Underline',<Underline/>,()=>command('underline'))}
+   {toolbarButton('Bullet list',<List/>,()=>command('insertUnorderedList'))}{toolbarButton('Numbered list',<ListOrdered/>,()=>command('insertOrderedList'))}
+   {toolbarButton('Align left',<AlignLeft/>,()=>command('justifyLeft'))}{toolbarButton('Align center',<AlignCenter/>,()=>command('justifyCenter'))}{toolbarButton('Align right',<AlignRight/>,()=>command('justifyRight'))}
+   {toolbarButton('Blockquote',<Quote/>,()=>command('formatBlock','blockquote'))}{toolbarButton('Insert link',<LinkIcon/>,()=>{const url=prompt('Enter an https link');if(url&&/^https?:\/\//i.test(url))command('createLink',url)})}
    <button type="button" aria-label="Insert image" disabled={uploading} onMouseDown={e=>{e.preventDefault();remember()}} onClick={()=>file.current?.click()}><ImagePlus/>{uploading?'Uploading…':'Image'}</button>
-   <button type="button" aria-label="Undo" onClick={()=>command('undo')}><Undo2/></button><button type="button" aria-label="Redo" onClick={()=>command('redo')}><Redo2/></button>
+   {toolbarButton('Undo',<Undo2/>,()=>command('undo'))}{toolbarButton('Redo',<Redo2/>,()=>command('redo'))}
    <input ref={file} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void insertImage(e.target.files)}/>
   </div>
-  <div ref={box} className="rich-editor-body" contentEditable role="textbox" aria-multiline="true" aria-required={required} onInput={sync} onKeyUp={remember} onMouseUp={remember} onClick={e=>setSelected(e.target instanceof HTMLImageElement?e.target:null)} suppressContentEditableWarning/>
+  <div ref={box} className="rich-editor-body" contentEditable role="textbox" aria-label={label} aria-multiline="true" aria-required={required} onInput={()=>{remember();sync()}} onKeyUp={remember} onMouseUp={remember} onFocus={remember} onClick={e=>setSelected(e.target instanceof HTMLImageElement?e.target:null)} suppressContentEditableWarning/>
   {selected&&<div className="image-tools">
    <label>Image Alt Text<input placeholder="Describe this image for accessibility and SEO" value={selected.alt} onChange={e=>updateImage(img=>img.alt=e.target.value)}/><small>Describe what is visible in the image naturally. Avoid keyword stuffing.</small></label>
    <label>Caption<input value={selected.closest('figure')?.querySelector('figcaption')?.textContent||''} onChange={e=>updateImage((_img,figure)=>{let cap=figure.querySelector('figcaption');if(!cap){cap=document.createElement('figcaption');figure.append(cap)}cap.textContent=e.target.value})}/></label>

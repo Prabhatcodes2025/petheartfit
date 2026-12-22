@@ -1,6 +1,7 @@
 import { faqs, locations, posts, programs, services, siteSettings } from './data'
 import { locationSlugFromPath, metadataForPath, normalizePublicPath } from './lib/public-content'
 import { SITE_URL } from './config'
+import { adminTitleForPath } from './lib/admin-metadata'
 
 export type PageSeo = {
   path: string
@@ -64,6 +65,12 @@ export function publicRoutes() {
 }
 
 export function resolvePageSeo(pathname: string): PageSeo {
+  const adminTitle=adminTitleForPath(pathname)
+  if(adminTitle){
+    const path=normalizePublicPath(pathname)
+    const description='Secure PAWREXIO administration console.'
+    return {path,title:adminTitle,description,canonical:`${SITE_URL}${path}`,robots:'noindex,nofollow',image:`${SITE_URL}/assets/logo.png`,imageAlt:'PAWREXIO',ogType:'website',ogTitle:adminTitle,ogDescription:description,schemas:[],indexable:false}
+  }
   const path = normalizePublicPath(pathname)
   const slug = path.split('/').pop() || ''
   let meta = staticPages[path]
