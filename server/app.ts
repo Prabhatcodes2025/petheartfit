@@ -55,6 +55,14 @@ async function requireAdmin(req:express.Request,res:express.Response,next:expres
 
 const validateContent=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const table=req.path.split('/')[3];const key=Object.keys(definitions).find(k=>definitions[k].table===table);if(!key)return next();const parsed=schemaFor(key).safeParse(req.body);if(!parsed.success){const issue=parsed.error.issues[0],field=typeof issue.path[0]==='string'?issue.path[0]:undefined,label=definitions[key].fields.find(item=>item.key===field)?.label;return res.status(400).json({message:`${label||'A field'} is invalid: ${issue.message}`,field,code:'VALIDATION_ERROR',issues:parsed.error.flatten().fieldErrors})}req.body=parsed.data;next()}
 function normalizedContent(resource:string,body:Record<string,unknown>){const payload={...body};if(resource==='site_settings'){const social_links:Record<string,unknown>={};for(const key of ['facebook','instagram','youtube','linkedin']){social_links[key]=payload[key];delete payload[key]}payload.social_links=social_links}return payload}
+const prerenderedResources=new Set(['services','training_programs','locations','gallery','testimonials','blog_posts','seo_metadata','site_settings'])
+async function publishingState(resource:string){
+ if(!prerenderedResources.has(resource))return 'not-needed' as const
+ const hook=process.env.VERCEL_DEPLOY_HOOK_URL
+ if(!hook)return 'required' as const
+ try{const response=await fetch(hook,{method:'POST'});if(!response.ok)throw new Error(`Deploy hook returned ${response.status}`);return 'started' as const}
+ catch(error){console.error('[admin:publish]',error instanceof Error?error.message:'Deploy hook failed');return 'required' as const}
+}
 export function databaseFailure(resource:string,operation:string,error:{code?:string;message?:string;details?:string;hint?:string},request:express.Request){
  const technical={resource,operation,recordId:request.params.id,userId:request.res?.locals.user?.id,fields:Object.keys(request.body||{}),code:error.code,message:error.message,details:error.details,hint:error.hint}
  console.error('[admin:save]',technical)
@@ -68,8 +76,8 @@ export function databaseFailure(resource:string,operation:string,error:{code?:st
 }
 for(const resource of ['services','training_programs','locations','gallery','testimonials','blog_posts','faqs','seo_metadata','site_settings','enquiries']){
  app.get(`/api/admin/${resource}`,requireAdmin,async(_req,res)=>{const c=adminClient()!;const {data,error}=await c.from(resource).select('*').order(resource==='site_settings'?'updated_at':'created_at',{ascending:false});if(error)return res.status(500).json({message:'Unable to load records'});res.json(data)})
- app.post(`/api/admin/${resource}`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;const payload=normalizedContent(resource,req.body);const {data,error}=await c.from(resource).insert(resource==='site_settings'?{...payload,id:'default'}:payload).select().single();if(error)return res.status(400).json(databaseFailure(resource,'create',error,req));res.status(201).json(data)})
- app.patch(`/api/admin/${resource}/:id`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;const payload=normalizedContent(resource,req.body);const {data,error}=await c.from(resource).update({...payload,updated_at:new Date().toISOString()}).eq('id',req.params.id).select().single();if(error)return res.status(400).json(databaseFailure(resource,'update',error,req));res.json(data)})
+ app.post(`/api/admin/${resource}`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;const payload=normalizedContent(resource,req.body);const {data,error}=await c.from(resource).insert(resource==='site_settings'?{...payload,id:'default'}:payload).select().single();if(error)return res.status(400).json(databaseFailure(resource,'create',error,req));res.status(201).json({...data,publishing:await publishingState(resource)})})
+ app.patch(`/api/admin/${resource}/:id`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;const payload=normalizedContent(resource,req.body);const {data,error}=await c.from(resource).update({...payload,updated_at:new Date().toISOString()}).eq('id',req.params.id).select().single();if(error)return res.status(400).json(databaseFailure(resource,'update',error,req));res.json({...data,publishing:await publishingState(resource)})})
  app.delete(`/api/admin/${resource}/:id`,requireAdmin,async(req,res)=>{if(res.locals.role!=='admin')return res.status(403).json({message:'Administrator access required'});const c=adminClient()!;const {error}=await c.from(resource).delete().eq('id',req.params.id);if(error)return res.status(400).json({message:'Unable to delete record'});res.status(204).end()})
 }
 

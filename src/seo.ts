@@ -2,6 +2,7 @@ import { faqs, locations, posts, programs, services, siteSettings } from './data
 import { locationSlugFromPath, metadataForPath, normalizePublicPath } from './lib/public-content'
 import { SITE_URL } from './config'
 import { adminTitleForPath } from './lib/admin-metadata'
+import { staticSeoRoutes } from './lib/seo-registry'
 
 export type PageSeo = {
   path: string
@@ -18,21 +19,7 @@ export type PageSeo = {
   indexable: boolean
 }
 
-const staticPages: Record<string, [string, string]> = {
-  '/': ['Pawrexio | Professional Pet Training & Pet Care', 'Positive dog training, puppy training, cat training, grooming and dog walking for happier pets and stronger family bonds.'],
-  '/about': ['About Pawrexio | Positive Pet Training & Care', 'Learn about Pawrexio’s personalised approach to pet training, behaviour guidance and everyday care.'],
-  '/services': ['Pet Training & Care Services | Pawrexio', 'Explore dog training, cat training, grooming, dog walking and behaviour support from Pawrexio.'],
-  '/packages': ['Pet Training Packages | Pawrexio', 'Compare puppy, basic, intermediate, smart, advanced and master pet training packages.'],
-  '/locations': ['Pet Training Locations in India | Pawrexio', 'Find active Pawrexio training, behaviour, grooming and dog-walking service areas.'],
-  '/gallery': ['Pet Training Gallery | Pawrexio', 'See Pawrexio pet training, puppy, cat and care sessions.'],
-  '/testimonials': ['Pet Parent Feedback | Pawrexio', 'Read pet-parent feedback about Pawrexio training and care.'],
-  '/blog': ['Pet Training Blog & Guides | Pawrexio', 'Practical guidance for puppy training, dog behaviour, leash walking, grooming and cat care.'],
-  '/contact': ['Contact Pawrexio | Pet Training Enquiry', 'Tell Pawrexio about your pet, location and training or care needs.'],
-  '/book': ['Book a Free Pet Training Consultation | Pawrexio', 'Request a free Pawrexio consultation for dog training, cat training, grooming or dog walking.'],
-  '/faq': ['Pet Training FAQs | Pawrexio', 'Answers about puppy and dog training, cat training, grooming, dog walking, home visits and Pawrexio support.'],
-  '/privacy': ['Privacy Policy | Pawrexio', 'Learn how Pawrexio collects, uses and protects enquiry and service information.'],
-  '/terms': ['Terms & Conditions | Pawrexio', 'Read the terms that apply to Pawrexio enquiries, appointments and pet training or care services.']
-}
+const staticPages:Record<string,[string,string]>=Object.fromEntries(staticSeoRoutes.map(route=>[route.path,[route.title,route.description]]))
 
 const absolute = (value: string) => value.startsWith('http') ? value : `${SITE_URL}${value.startsWith('/') ? '' : '/'}${value}`
 const organizationSchema = () => ({

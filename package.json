@@ -13,7 +13,7 @@
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc -b && tsc -p tsconfig.server.json && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs",
     "test:cms-reconciliation": "tsx scripts/test-cms-reconciliation.ts && tsx --tsconfig tsconfig.app.json scripts/test-public-offer-mapping.tsx",
-    "test:admin-editor": "tsx scripts/test-admin-editor-regressions.ts",
+    "test:admin-editor": "tsx scripts/test-admin-editor-regressions.ts && tsx scripts/test-seo-registry.ts",
     "build:server": "tsc -p tsconfig.server.json",
     "start": "node dist-server/server/index.js",
     "preview": "vite preview",
