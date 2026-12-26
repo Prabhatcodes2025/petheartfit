@@ -21,6 +21,7 @@
     "typecheck": "tsc -b --pretty false",
     "test:seo": "node scripts/test-seo.mjs",
     "test:seo:http": "node scripts/test-seo-http.mjs",
+    "test:settings-sync": "tsx --tsconfig tsconfig.app.json scripts/test-settings-sync.tsx",
     "start:site": "node scripts/serve-prerendered.mjs"
   },
   "dependencies": {

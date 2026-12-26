@@ -1,4 +1,4 @@
-import { definitions, schemaFor } from '../shared/cms.js'
+import { definitions, mergedSocialLinks, schemaFor, supportedSocialPlatforms } from '../shared/cms.js'
 import cors from 'cors'
 import express from 'express'
 import rateLimit from 'express-rate-limit'
@@ -30,6 +30,15 @@ function adminClient(){const url=supabaseUrl();const key=process.env.SUPABASE_SE
 function publicClient(){const url=supabaseUrl();const key=process.env.SUPABASE_ANON_KEY||process.env.VITE_SUPABASE_ANON_KEY;return url&&key?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}):null}
 
 app.get('/api/health',(_req,res)=>res.json({ok:true,database:Boolean(adminClient()),time:new Date().toISOString()}))
+const publicSettingsColumns='site_title,tagline,public_email,phone,alternate_phone,whatsapp_number,address,footer_text,header_navigation,image_alt_texts,default_meta_title,default_meta_description,default_og_image_url,social_links,updated_at'
+app.get('/api/public/settings',async(_req,res)=>{
+ const client=publicClient()
+ if(!client)return res.status(503).json({message:'Public settings are temporarily unavailable.'})
+ const {data,error}=await client.from('site_settings').select(publicSettingsColumns).eq('id','default').maybeSingle()
+ if(error){console.error('[public:settings]',error.code);return res.status(503).json({message:'Public settings are temporarily unavailable.'})}
+ if(!data)return res.status(404).json({message:'Public settings were not found.'})
+ res.set('Cache-Control','private, no-store, max-age=0').json(data)
+})
 app.post('/api/enquiries',limiter,async(req,res)=>{
  const parsed=enquirySchema.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Please review the highlighted information.',issues:parsed.error.flatten().fieldErrors})
@@ -54,12 +63,12 @@ app.post('/api/feedback',limiter,async(req,res)=>{
 async function requireAdmin(req:express.Request,res:express.Response,next:express.NextFunction){const token=req.headers.authorization?.replace(/^Bearer\s+/,'');const client=publicClient();if(!token||!client)return res.status(401).json({message:'Your admin session has expired. Please log in again.',code:'SESSION_EXPIRED'});const {data,error}=await client.auth.getUser(token);if(error||!data.user)return res.status(401).json({message:'Your admin session has expired. Please log in again.',code:'SESSION_EXPIRED'});const admin=adminClient();if(!admin)return res.status(503).json({message:'Database connection is unavailable. Please retry shortly.',code:'DATABASE_UNAVAILABLE'});const {data:profile}=await admin.from('profiles').select('role').eq('id',data.user.id).single();if(!profile||!['admin','editor'].includes(profile.role))return res.status(403).json({message:'Your account is not authorised to save this content.',code:'NOT_AUTHORISED'});res.locals.user=data.user;res.locals.role=profile.role;next()}
 
 const validateContent=(req:express.Request,res:express.Response,next:express.NextFunction)=>{const table=req.path.split('/')[3];const key=Object.keys(definitions).find(k=>definitions[k].table===table);if(!key)return next();const parsed=schemaFor(key).safeParse(req.body);if(!parsed.success){const issue=parsed.error.issues[0],field=typeof issue.path[0]==='string'?issue.path[0]:undefined,label=definitions[key].fields.find(item=>item.key===field)?.label;return res.status(400).json({message:`${label||'A field'} is invalid: ${issue.message}`,field,code:'VALIDATION_ERROR',issues:parsed.error.flatten().fieldErrors})}req.body=parsed.data;next()}
-function normalizedContent(resource:string,body:Record<string,unknown>){const payload={...body};if(resource==='site_settings'){const social_links:Record<string,unknown>={};for(const key of ['facebook','instagram','youtube','linkedin']){social_links[key]=payload[key];delete payload[key]}payload.social_links=social_links}return payload}
+function normalizedContent(resource:string,body:Record<string,unknown>,existingSocialLinks?:unknown){const payload={...body};if(resource==='site_settings'){payload.social_links=mergedSocialLinks(existingSocialLinks,payload);for(const key of supportedSocialPlatforms)delete payload[key]}return payload}
 const prerenderedResources=new Set(['services','training_programs','locations','gallery','testimonials','blog_posts','seo_metadata','site_settings'])
 async function publishingState(resource:string){
  if(!prerenderedResources.has(resource))return 'not-needed' as const
  const hook=process.env.VERCEL_DEPLOY_HOOK_URL
- if(!hook)return 'required' as const
+ if(!hook)return resource==='site_settings'?'live' as const:'required' as const
  try{const response=await fetch(hook,{method:'POST'});if(!response.ok)throw new Error(`Deploy hook returned ${response.status}`);return 'started' as const}
  catch(error){console.error('[admin:publish]',error instanceof Error?error.message:'Deploy hook failed');return 'required' as const}
 }
@@ -77,7 +86,7 @@ export function databaseFailure(resource:string,operation:string,error:{code?:st
 for(const resource of ['services','training_programs','locations','gallery','testimonials','blog_posts','faqs','seo_metadata','site_settings','enquiries']){
  app.get(`/api/admin/${resource}`,requireAdmin,async(_req,res)=>{const c=adminClient()!;const {data,error}=await c.from(resource).select('*').order(resource==='site_settings'?'updated_at':'created_at',{ascending:false});if(error)return res.status(500).json({message:'Unable to load records'});res.json(data)})
  app.post(`/api/admin/${resource}`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;const payload=normalizedContent(resource,req.body);const {data,error}=await c.from(resource).insert(resource==='site_settings'?{...payload,id:'default'}:payload).select().single();if(error)return res.status(400).json(databaseFailure(resource,'create',error,req));res.status(201).json({...data,publishing:await publishingState(resource)})})
- app.patch(`/api/admin/${resource}/:id`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;const payload=normalizedContent(resource,req.body);const {data,error}=await c.from(resource).update({...payload,updated_at:new Date().toISOString()}).eq('id',req.params.id).select().single();if(error)return res.status(400).json(databaseFailure(resource,'update',error,req));res.json({...data,publishing:await publishingState(resource)})})
+ app.patch(`/api/admin/${resource}/:id`,requireAdmin,validateContent,async(req,res)=>{const c=adminClient()!;let existingSocialLinks:unknown;if(resource==='site_settings'){const {data:existing,error:readError}=await c.from(resource).select('social_links').eq('id',req.params.id).single();if(readError)return res.status(400).json(databaseFailure(resource,'read before update',readError,req));existingSocialLinks=existing.social_links}const payload=normalizedContent(resource,req.body,existingSocialLinks);const {data,error}=await c.from(resource).update({...payload,updated_at:new Date().toISOString()}).eq('id',req.params.id).select().single();if(error)return res.status(400).json(databaseFailure(resource,'update',error,req));res.json({...data,publishing:await publishingState(resource)})})
  app.delete(`/api/admin/${resource}/:id`,requireAdmin,async(req,res)=>{if(res.locals.role!=='admin')return res.status(403).json({message:'Administrator access required'});const c=adminClient()!;const {error}=await c.from(resource).delete().eq('id',req.params.id);if(error)return res.status(400).json({message:'Unable to delete record'});res.status(204).end()})
 }
 

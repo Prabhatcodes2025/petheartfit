@@ -26,7 +26,8 @@ const organizationSchema = () => ({
   '@context': 'https://schema.org',
   '@type': ['Organization', 'LocalBusiness'],
   '@id': `${SITE_URL}/#organization`,
-  name: 'Pawrexio',
+  name: siteSettings.title,
+  slogan: siteSettings.strapline,
   url: SITE_URL,
   logo: `${SITE_URL}/assets/logo.png`,
   image: `${SITE_URL}/assets/real/companions.webp`,
@@ -61,7 +62,8 @@ export function resolvePageSeo(pathname: string): PageSeo {
   const path = normalizePublicPath(pathname)
   const slug = path.split('/').pop() || ''
   let meta = staticPages[path]
-  let image = '/assets/real/companions.webp'
+  if(path==='/'&&(siteSettings.defaultMetaTitle||siteSettings.defaultMetaDescription))meta=[siteSettings.defaultMetaTitle||meta[0],siteSettings.defaultMetaDescription||meta[1]]
+  let image = siteSettings.defaultOgImage||'/assets/real/companions.webp'
   let imageAlt = 'Pawrexio positive pet training and care'
   let ogType: PageSeo['ogType'] = 'website'
   let pageSchema: Record<string, unknown> | undefined
@@ -102,7 +104,7 @@ export function resolvePageSeo(pathname: string): PageSeo {
   } else if (path === '/faq') {
     pageSchema = {'@context':'https://schema.org','@type':'FAQPage',mainEntity:faqs.map(([question, answer]) => ({'@type':'Question',name:question,acceptedAnswer:{'@type':'Answer',text:answer}}))}
   } else if (path === '/') {
-    pageSchema = {'@context':'https://schema.org','@type':'WebSite','@id':`${SITE_URL}/#website`,name:'Pawrexio',url:SITE_URL,publisher:{'@id':`${SITE_URL}/#organization`},inLanguage:'en-IN'}
+    pageSchema = {'@context':'https://schema.org','@type':'WebSite','@id':`${SITE_URL}/#website`,name:siteSettings.title,url:SITE_URL,publisher:{'@id':`${SITE_URL}/#organization`},inLanguage:'en-IN'}
   }
 
   const exists = Boolean(meta)
